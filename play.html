@@ -10,6 +10,10 @@
   .wrap{max-width:900px;margin:0 auto;padding:12px}
   h1{font-size:18px;margin:8px 2px}
   video{width:100%;aspect-ratio:16/9;background:#000;border-radius:10px}
+  audio{width:100%;margin-top:14px}
+  .cover{width:240px;height:240px;object-fit:cover;border-radius:14px;display:block;margin:18px auto 6px}
+  .artist{text-align:center;color:#9fb3c8;font-size:15px}
+  .songtitle{text-align:center;font-size:22px}
   .tip{color:#9fb3c8;font-size:13px;line-height:1.7;margin-top:10px;word-break:break-all}
   a{color:#6db3ff}
 </style>
@@ -17,7 +21,10 @@
 <body>
 <div class="wrap">
   <h1 id="title">大肥鱼点播</h1>
+  <img id="cover" class="cover" alt="" style="display:none">
+  <div id="artist" class="artist" style="display:none"></div>
   <video id="v" controls autoplay playsinline webkit-playsinline></video>
+  <audio id="a" controls autoplay preload="auto" style="display:none"></audio>
   <div class="tip" id="tip">正在加载…</div>
 </div>
 <script>
@@ -42,11 +49,55 @@
   }
   var q = new URLSearchParams(location.search);
   var u = q.get('u') || '';
+  var u64 = q.get('u64') || '';
+  if (!u && u64) {
+    try {
+      var b = u64.replace(/-/g, '+').replace(/_/g, '/');
+      while (b.length % 4) b += '=';
+      u = decodeURIComponent(escape(atob(b)));
+    } catch (e) { u = ''; }
+  }
+  // 聚合 http 代理长链拆内层直链；http 升级 https 防混合内容拦截
+  try {
+    var pu = new URL(u);
+    var inner = pu.searchParams.get('u') || '';
+    if (inner.indexOf('http') === 0 && pu.pathname.indexOf('tunefree') >= 0) u = inner;
+    if (u.indexOf('http://') === 0) u = 'https://' + u.slice(7);
+  } catch (e) {}
   var t = q.get('t') || '';
   if (t) { document.getElementById('title').textContent = t; document.title = t; }
   var v = document.getElementById('v');
   var tip = document.getElementById('tip');
-  if (!u) { tip.textContent = '没有播放地址，回去重新点播一次吧。'; return; }
+  if (!u) { tip.textContent = '没有播放地址，回去重新点一次吧。'; return; }
+  // 歌曲模式（点歌点击播放）：audio 播放器播聚合整首，
+  // 不用 mp3 文件、不用聚合长链接，QQ 里点开就能听。
+  if (q.get('m') === 'audio') {
+    v.style.display = 'none';
+    document.getElementById('title').className = 'songtitle';
+    var singer = q.get('s') || '';
+    if (singer) {
+      var ar = document.getElementById('artist');
+      ar.textContent = singer; ar.style.display = 'block';
+    }
+    var cov = q.get('c') || '';
+    if (cov.indexOf('https://') === 0) {
+      var im = document.getElementById('cover');
+      im.src = cov; im.style.display = 'block';
+      im.onerror = function () { im.style.display = 'none'; };
+    }
+    var a = document.getElementById('a');
+    a.style.display = 'block';
+    a.src = u;
+    tip.textContent = '点播放就能听整首。';
+    a.addEventListener('canplay', function () {
+      tip.textContent = '点播放就能听整首。';
+      a.play().catch(function () {});
+    });
+    a.addEventListener('error', function () {
+      tip.textContent = '这首直链过期或被拦了，回去重新点歌一次拿新链接。';
+    }, true);
+    return;
+  }
   function fail(msg) {
     tip.innerHTML = msg + '<br>直链（复制到播放器也能看）：<br><a href="' +
       u.replace(/"/g, '') + '">' + u + '</a>';
