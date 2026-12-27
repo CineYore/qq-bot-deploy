@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>大肥鱼点播</title>
+<style>
+  body{margin:0;background:#0b1220;color:#e8eef7;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:900px;margin:0 auto;padding:12px}
+  h1{font-size:18px;margin:8px 2px}
+  video{width:100%;aspect-ratio:16/9;background:#000;border-radius:10px}
+  .tip{color:#9fb3c8;font-size:13px;line-height:1.7;margin-top:10px;word-break:break-all}
+  a{color:#6db3ff}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 id="title">大肥鱼点播</h1>
+  <video id="v" controls autoplay playsinline webkit-playsinline></video>
+  <div class="tip" id="tip">正在加载…</div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js"></script>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  var u = q.get('u') || '';
+  var t = q.get('t') || '';
+  if (t) { document.getElementById('title').textContent = t; document.title = t; }
+  var v = document.getElementById('v');
+  var tip = document.getElementById('tip');
+  if (!u) { tip.textContent = '没有播放地址，回去重新点播一次吧。'; return; }
+  function fail(msg) {
+    tip.innerHTML = msg + '<br>直链（复制到播放器也能看）：<br><a href="' +
+      u.replace(/"/g, '') + '">' + u + '</a>';
+  }
+  if (/\.m3u8(\?|$)/i.test(u) && window.Hls && Hls.isSupported()) {
+    var hls = new Hls();
+    hls.loadSource(u);
+    hls.attachMedia(v);
+    hls.on(Hls.Events.MANIFEST_PARSED, function () {
+      tip.textContent = '点播放就能看，全屏在右下角。';
+      v.play().catch(function () {});
+    });
+    hls.on(Hls.Events.ERROR, function (e, d) {
+      if (d && d.fatal) fail('这条线路在网页里播不了（多半防盗链），换一条线路或复制直链到播放器。');
+    });
+  } else if (v.canPlayType('application/vnd.apple.mpegurl') || !/\.m3u8(\?|$)/i.test(u)) {
+    v.src = u;
+    tip.textContent = '点播放就能看，全屏在右下角。';
+    v.addEventListener('error', function () {
+      fail('这条线路在网页里播不了（多半防盗链），换一条线路或复制直链到播放器。');
+    });
+  } else {
+    fail('这个浏览器不支持直接播，复制直链到播放器看。');
+  }
+})();
+</script>
+</body>
+</html>
